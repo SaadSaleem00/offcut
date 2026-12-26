@@ -16,6 +16,7 @@ export async function start() {
   await client.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dir });
   const page = await browser.newPage();
   await page.setViewport({ width: 1440, height: 900 });
+  page.on('dialog', (d) => d.accept());
   const errors = [], outside = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && !m.text().includes('too coarse for baseline JPEG') && errors.push(m.text()));

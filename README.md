@@ -21,7 +21,7 @@ You can type what you need in your own words, like "jpg to pdf" or "how old am I
 
 ## Images
 
-- **Compress images** shrinks JPG, PNG and WebP files, as many at once as you like.
+- **Compress images** shrinks JPG, PNG, WebP and iPhone HEIC photos, as many at once as you like.
 - **Photo to exact KB** gets a photo under 20 KB, 50 KB or whatever limit an online form gives you. It can match the width and height too.
 - **Resize or convert** changes the pixels or the file type.
 
@@ -45,7 +45,7 @@ You can type what you need in your own words, like "jpg to pdf" or "how old am I
 
 ## Good to know
 
-Signing adds a picture of your signature, not a certified digital one. Password-protected PDFs need to be unlocked first. iPhone HEIC photos aren't supported yet.
+Signing adds a picture of your signature, not a certified digital one. Password-protected PDFs need to be unlocked first. iPhone HEIC photos and TIFF scans open too, though the first one needs an internet connection.
 
 ## Run it yourself
 
@@ -54,4 +54,4 @@ npm install
 npm run dev
 ```
 
-Built with Astro, React, TypeScript and WebAssembly.
+Built with Astro, React, TypeScript and WebAssembly. HEIC photos are read with libheif (LGPL-3.0).

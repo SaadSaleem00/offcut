@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Pick from './Pick';
 import { useFiles } from './useFiles';
-import { openPdf, pdfProblem, warmPdf } from '../lib/pdfjs';
+import { openEditable, pdfProblem, warmPdf } from '../lib/pdfjs';
 import { pdfWork, warmPdfWork } from '../lib/pdf-work';
 import { save, size, whenIdle } from '../lib/files';
 import { kindOf } from '../tools';
@@ -16,7 +16,7 @@ function Cover({ item, onRead }: { item: Item; onRead: (id: number, info: Partia
     let gone = false;
     (async () => {
       try {
-        const doc = await openPdf(item.file);
+        const doc = await openEditable(item.file);
         try {
           if (gone) return;
           onRead(item.id, { pages: doc.numPages });
@@ -104,6 +104,7 @@ export default function Merge() {
   }
 
   const blocked = items.some((it) => it.error);
+  const reading = items.some((it) => !it.pages && !it.error);
   const pages = items.reduce((n, it) => n + (it.pages ?? 0), 0);
 
   return (
@@ -113,11 +114,12 @@ export default function Merge() {
         <p role="status">
           {done || (blocked ? 'Remove the files that could not be opened to continue.'
             : items.length < 2 ? 'Add at least one more PDF.'
+            : reading ? 'Opening your files.'
             : `${items.length} files, ${pages} pages. Drag them into order.`)}
         </p>
         <div className="end">
           <Pick className="plain" accept="application/pdf" multiple onFiles={add}>Add PDFs</Pick>
-          <button className="btn" disabled={busy || blocked || items.length < 2} onClick={merge}>{busy ? 'Merging' : 'Merge and save'}</button>
+          <button className="btn" disabled={busy || blocked || reading || items.length < 2} onClick={merge}>{busy ? 'Merging' : 'Merge and save'}</button>
         </div>
       </div>
       <ol className="pile">

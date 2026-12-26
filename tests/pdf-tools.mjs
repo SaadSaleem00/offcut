@@ -18,7 +18,7 @@ await open('arrange-pdf'); await (await input()).uploadFile(five); await page.wa
 for (const l of ['Turn page 1', 'Remove page 2', 'Move page 3 earlier', 'Turn page 5']) await page.click(`[aria-label="${l}"]`);
 await sleep(500); await page.screenshot({ path: '.taste-skill/shots/arrange.png' });
 await clickText(page, 'Save PDF'); ok(await widths('five-arranged.pdf') === '300r0 100r90 400r0 500r180', 'arrange: turn, remove and move all saved');
-for (const [slug, f] of [['split-pdf', shut], ['arrange-pdf', shut]]) { await open(slug); await (await input()).uploadFile(f); await textHas(page, 'locked with a password'); } ok(true, 'protected PDFs refused at once');
+for (const [slug, f] of [['split-pdf', shut], ['arrange-pdf', shut]]) { await open(slug); await (await input()).uploadFile(f); await textHas(page, 'protected against changes'); } ok(true, 'protected PDFs refused at once');
 await open('pdf-to-image'); await (await input()).uploadFile(five); await page.waitForSelector('.tap'); await (await page.$$('.tap'))[2].click();
 const j = await downloaded('five-3.jpg'); ok(j.readUInt16BE(0) === 0xffd8, 'pdf to image: one page saved as JPG');
 await clickText(page, 'Save all pages'); ok(['five-1.jpg', 'five-5.jpg'].every((n) => true) && (await downloaded('five-images.zip')).includes('five-5.jpg'), 'pdf to image: all pages saved');

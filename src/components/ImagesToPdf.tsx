@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Pick from './Pick';
 import Next from './Next';
 import { useFiles } from './useFiles';
 import { pdfWork, warmPdfWork } from '../lib/pdf-work';
 import { save, stem, whenIdle } from '../lib/files';
-import { kindOf } from '../tools';
+import { ImagePool } from '../lib/image-pool';
+import { needsOpening, openImage } from '../lib/open-image';
+import { IMAGES, kindOf } from '../tools';
 
 type Item = { id: number; file: File; url: string };
-const ACCEPT = 'image/jpeg,image/png,image/webp,image/avif,image/bmp';
 let nextId = 0;
 
 export default function ImagesToPdf() {
@@ -15,16 +16,27 @@ export default function ImagesToPdf() {
   const [paper, setPaper] = useState<'a4' | 'fit'>('a4');
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
+  const [opening, setOpening] = useState(0);
+  const pool = useRef<ImagePool>(null);
   const [saved, setSaved] = useState<File | null>(null);
   const [held, setHeld] = useState<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
   useEffect(() => whenIdle(() => { warmPdfWork(); }), []);
 
-  function add(files: File[]) {
+  async function add(files: File[]) {
     const good = files.filter((f) => kindOf(f) === 'image');
-    setProblem(good.length < files.length ? 'Some files were skipped. This tool opens JPG, PNG, WebP, AVIF and BMP.' : '');
+    setProblem(good.length < files.length ? 'Some files were skipped. This tool opens JPG, PNG, HEIC, WebP, AVIF, GIF, BMP and TIFF.' : '');
     setSaved(null);
-    setItems((all) => [...all, ...good.map((file) => ({ id: nextId++, file, url: URL.createObjectURL(file) }))]);
+    let ready = good;
+    if (good.some(needsOpening)) {
+      setOpening((n) => n + 1);
+      const results = await Promise.allSettled(good.map((file) => openImage((pool.current ??= new ImagePool()), file)));
+      setOpening((n) => n - 1);
+      ready = results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
+      const bad = results.findIndex((r) => r.status === 'rejected');
+      if (bad >= 0) setProblem(`${good[bad].name}: ${((results[bad] as PromiseRejectedResult).reason as Error).message}`);
+    }
+    setItems((all) => [...all, ...ready.map((file) => ({ id: nextId++, file, url: URL.createObjectURL(file) }))]);
   }
   useFiles(add);
   const move = (from: number, to: number) => { setSaved(null); setItems((all) => { const next = [...all]; next.splice(to, 0, ...next.splice(from, 1)); return next; }); };
@@ -43,8 +55,8 @@ export default function ImagesToPdf() {
   if (!items.length) return (
     <>
       {problem && <p className="problem" role="alert">{problem}</p>}
-      <div className="empty"><strong>Drop your photos here</strong><p>Each photo becomes one page. JPG, PNG, WebP, AVIF and BMP all work.</p>
-        <Pick accept={ACCEPT} multiple onFiles={add}>Choose photos</Pick></div>
+      <div className="empty"><strong>{opening ? 'Opening your photos' : 'Drop your photos here'}</strong><p>Each photo becomes one page. JPG, PNG, HEIC, WebP, AVIF, GIF, BMP and TIFF all work.</p>
+        <Pick accept={IMAGES} multiple onFiles={add}>Choose photos</Pick></div>
     </>
   );
   return (
@@ -54,8 +66,8 @@ export default function ImagesToPdf() {
         <label className="field">Page<select value={paper} onChange={(e) => { setPaper(e.target.value as 'a4'); setSaved(null); }}><option value="a4">A4 with a margin</option><option value="fit">Same shape as the photo</option></select></label>
         <p>{items.length} {items.length === 1 ? 'page' : 'pages, drag to reorder'}</p>
         <div className="end">
-          <Pick className="plain" accept={ACCEPT} multiple onFiles={add}>Add photos</Pick>
-          <button className="btn" disabled={busy} onClick={make}>{busy ? 'Making' : 'Make PDF'}</button>
+          <Pick className="plain" accept={IMAGES} multiple onFiles={add}>{opening ? 'Opening' : 'Add photos'}</Pick>
+          <button className="btn" disabled={busy || opening > 0} onClick={make}>{busy ? 'Making' : 'Make PDF'}</button>
         </div>
       </div>
       {saved && <Next file={saved} here="image-to-pdf" />}

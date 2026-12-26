@@ -1,6 +1,6 @@
 ---
 import Base from '../layouts/Base.astro';
-import { tools, stock, type Group } from '../tools';
+import { IMAGES, tools, stock, type Group } from '../tools';
 const groups = Object.keys(stock) as Group[];
 ---
 <Base title="Offcut: quick tools that never upload your files" description="Merge, split and sign PDFs, shrink photos to an exact size, count words, make QR codes and more. Free, no sign-up, nothing uploaded." home>
@@ -8,7 +8,7 @@ const groups = Object.keys(stock) as Group[];
     <h1>What do you need to do?</h1>
     <form id="ask" role="search">
       <input id="q" type="search" aria-label="Say what you need to do" placeholder="jpg to pdf" autocomplete="off" enterkeyhint="go" />
-      <label class="btn">Choose a file<input id="pick" class="sr" type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp,image/avif,image/bmp" /></label>
+      <label class="btn">Choose a file<input id="pick" class="sr" type="file" multiple accept={`application/pdf,${IMAGES}`} /></label>
     </form>
     <p id="status" role="status">Say it in your own words, or drop a file anywhere.</p>
   </section>

@@ -30,6 +30,7 @@ export async function openPdf(file: Blob): Promise<PDFDocumentProxy> {
 
 export function pdfProblem(error: unknown): string {
   const e = error as Error;
+  if (e?.name === 'ProtectedPdf') return 'This PDF is protected against changes. Unlock it first, then add it again.';
   if (e?.name === 'PasswordException' || /encrypt|password/i.test(e?.message ?? '')) {
     return 'This PDF is locked with a password. Unlock it first, then add it again.';
   }
@@ -41,7 +42,7 @@ export async function openEditable(file: Blob): Promise<PDFDocumentProxy> {
   const pdf = await openPdf(file);
   if ((await pdf.getPermissions()) !== null) {
     void pdf.loadingTask.destroy();
-    throw Object.assign(new Error('encrypted'), { name: 'PasswordException' });
+    throw Object.assign(new Error('protected'), { name: 'ProtectedPdf' });
   }
   return pdf;
 }

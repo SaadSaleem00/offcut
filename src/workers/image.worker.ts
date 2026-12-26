@@ -1,6 +1,7 @@
 import encodeJpeg, { init as initJpeg } from '@jsquash/jpeg/encode';
 import encodeWebp, { init as initWebp } from '@jsquash/webp/encode';
 import initPng, { optimise_raw } from '@jsquash/oxipng/codec/pkg/squoosh_oxipng.js';
+import { toPlain } from './decode';
 import pngWasm from '@jsquash/oxipng/codec/pkg/squoosh_oxipng_bg.wasm?url';
 
 export type Format = 'jpeg' | 'webp' | 'png';
@@ -10,13 +11,22 @@ export type ImageJob = {
   width?: number; height?: number;
   /** Keep lowering quality, then size, until the JPG is no bigger than this. */
   maxBytes?: number;
+  /** Only open the file and hand back ordinary pictures. */
+  open?: boolean;
 };
-export type ImageReply = { blob?: Blob; format?: Format; width?: number; height?: number; error?: string };
+export type ImageReply = { blob?: Blob; pages?: Blob[]; format?: Format; width?: number; height?: number; error?: string };
 
+const HUGE = 24_000_000; // pixels
 let png: Promise<unknown> | undefined;
 const readyPng = () => (png ??= initPng(pngWasm));
 
 async function isAnimated(file: File) {
+  if (file.type === 'image/gif') { // more than one frame marker means it moves
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let frames = 0;
+    for (let i = 0; i < bytes.length - 7 && frames < 2; i++) if (bytes[i] === 0x21 && bytes[i + 1] === 0xf9 && bytes[i + 2] === 4 && bytes[i + 7] === 0) frames++;
+    return frames > 1;
+  }
   const head = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
   const text = String.fromCharCode(...head);
   if (file.type === 'image/webp') return text.slice(12, 16) === 'VP8X' && (head[20] & 2) !== 0;
@@ -72,7 +82,7 @@ async function compress(job: ImageJob): Promise<ImageReply> {
   const { file, format, quality } = job;
   if (await isAnimated(file)) return { error: 'Moving images are not supported yet.' };
   const target: Format = format !== 'same' ? format
-    : file.type === 'image/png' ? 'png'
+    : file.type === 'image/png' || file.type === 'image/gif' ? 'png'
     : file.type === 'image/webp' ? 'webp' : 'jpeg';
 
   let bitmap: ImageBitmap;
@@ -91,6 +101,11 @@ async function compress(job: ImageJob): Promise<ImageReply> {
   }
   ctx.drawImage(bitmap, 0, 0);
   bitmap.close();
+  if (target === 'jpeg' && width * height > HUGE) {
+    // The fine-tuned encoder needs 8 seconds here. The browser's own takes under one, for a slightly bigger file.
+    const blob = await ctx.canvas.convertToBlob({ type: 'image/jpeg', quality: (quality <= 75 ? Math.min(69, quality) : quality - 5) / 100 });
+    return { format: target, blob };
+  }
   const pixels = ctx.getImageData(0, 0, width, height);
 
   let bytes: ArrayBuffer;
@@ -107,6 +122,11 @@ async function compress(job: ImageJob): Promise<ImageReply> {
 self.onmessage = async ({ data }: MessageEvent<ImageJob | 'warm'>) => {
   if (data === 'warm') {
     await Promise.allSettled([initJpeg(), initWebp(), readyPng()]);
+    return;
+  }
+  if (data.open) {
+    try { self.postMessage({ pages: await toPlain(data.file) } satisfies ImageReply); }
+    catch (e) { self.postMessage({ error: (e as Error)?.message || 'This image could not be opened.' } satisfies ImageReply); }
     return;
   }
   try {

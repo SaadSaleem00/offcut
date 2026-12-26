@@ -3,7 +3,7 @@ import type { PDFDocumentProxy } from 'pdfjs-dist';
 import Pick from './Pick';
 import SignaturePad, { type Signature } from './SignaturePad';
 import { useFiles } from './useFiles';
-import { openPdf, pdfProblem, warmPdf } from '../lib/pdfjs';
+import { openEditable, pdfProblem, warmPdf } from '../lib/pdfjs';
 import { pdfWork, warmPdfWork } from '../lib/pdf-work';
 import { save, stem, whenIdle } from '../lib/files';
 import { kindOf } from '../tools';
@@ -23,6 +23,25 @@ function fit(m: Mark, s: PageSize): Mark {
   const w = Math.min(Math.max(0.04, m.w), widest);
   const sized = { ...m, w };
   return { ...sized, x: clamp(m.x, 1 - w), y: clamp(m.y, 1 - heightOf(sized, s)) };
+}
+
+/** Small marks stay small, normal names take up to 30% of the page, and long names get enough width to be read. */
+function startWidth(s: Signature) {
+  const natural = (s.width * 0.3) / 595;
+  return Math.min(natural, Math.max(0.3, Math.min(0.8, (14 * s.ratio) / 595)));
+}
+
+/** Finds an empty spot: first where you are looking, then further down, then further up. */
+function freeSpot(m: Mark, s: PageSize, others: Mark[]): Mark {
+  const h = heightOf(m, s), step = h + 0.015;
+  const spots = [m.y];
+  for (let y = m.y + step; y <= 1 - h; y += step) spots.push(y);
+  for (let y = m.y - step; y >= 0; y -= step) spots.push(y);
+  const clear = (y: number) => others.every((o) => y >= o.y + heightOf(o, s) || y + h <= o.y || m.x >= o.x + o.w || m.x + m.w <= o.x);
+  const y = spots.find(clear);
+  if (y !== undefined) return { ...m, y };
+  const nudge = 0.03 * (1 + (others.length % 8));
+  return fit({ ...m, x: m.x + nudge, y: m.y + nudge }, s);
 }
 
 function Leaf({ pdf, index, size, children }: { pdf: PDFDocumentProxy; index: number; size: PageSize; children: React.ReactNode }) {
@@ -59,6 +78,7 @@ export default function Sign() {
   const [doc, setDoc] = useState<Doc | null>(null);
   const [opening, setOpening] = useState(false);
   const [marks, setMarks] = useState<Mark[]>([]);
+  const [chosen, setChosen] = useState(-1);
   const [problem, setProblem] = useState('');
   const [done, setDone] = useState('');
   const [busy, setBusy] = useState(false);
@@ -74,7 +94,7 @@ export default function Sign() {
     setProblem(files.length > 1 ? `Signing one file at a time, starting with ${file.name}.` : '');
     setOpening(true);
     try {
-      const pdf = await openPdf(file);
+      const pdf = await openEditable(file);
       const sizes: PageSize[] = [];
       for (let i = 1; i <= pdf.numPages; i++) {
         const { width, height } = (await pdf.getPage(i)).getViewport({ scale: 1 });
@@ -92,6 +112,14 @@ export default function Sign() {
   }
   useFiles(add);
 
+  const unsaved = marks.length > 0 && !done;
+  useEffect(() => {
+    if (!unsaved) return;
+    const ask = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = true; };
+    addEventListener('beforeunload', ask);
+    return () => removeEventListener('beforeunload', ask);
+  }, [unsaved]);
+
   /** Drops the signature on whichever page fills most of the screen. */
   function place(signature: Signature) {
     if (!doc) return;
@@ -106,11 +134,17 @@ export default function Sign() {
     const middle = ((Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2 - r.top) / r.height;
     const id = nextId++;
     setDone('');
-    setMarks((all) => [...all, fit({ id, page, x: 0.35, y: best > 80 ? middle : 0.4, w: 0.3, signature }, doc.sizes[page])]);
+    setChosen(id);
+    const s = doc.sizes[page], w = startWidth(signature);
+    const sized = fit({ id, page, x: 0, y: 0, w, signature }, s);
+    const start = fit({ ...sized, x: (1 - sized.w) / 2, y: (best > 80 ? middle : 0.4) - heightOf(sized, s) / 2 }, s);
+    setMarks((all) => [...all, freeSpot(start, s, all.filter((m) => m.page === page))]);
     requestAnimationFrame(() => {
       const mark = document.querySelector<HTMLElement>(`[data-mark="${id}"]`);
       mark?.focus({ preventScroll: true });
-      mark?.scrollIntoView({ block: 'nearest' });
+      const spot = mark?.getBoundingClientRect();
+      // Leave room for the Remove button above and the resize corner below
+      if (spot && (spot.top < 64 || spot.bottom > innerHeight - 40)) mark!.scrollIntoView({ block: 'center' });
     });
   }
 
@@ -121,6 +155,7 @@ export default function Sign() {
 
   function grab(e: React.PointerEvent<HTMLElement>, m: Mark, resize: boolean) {
     e.stopPropagation();
+    setChosen(m.id);
     e.currentTarget.setPointerCapture(e.pointerId);
     const box = e.currentTarget.closest('.leaf')!.getBoundingClientRect();
     drag.current = { id: m.id, resize, startX: e.clientX, startY: e.clientY, from: m, box };
@@ -150,7 +185,7 @@ export default function Sign() {
     if (moves[e.key]) { e.preventDefault(); update(m.id, moves[e.key]); }
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); drop(m.id); }
   }
-  const drop = (id: number) => { setDone(''); setMarks((all) => all.filter((m) => m.id !== id)); };
+  const drop = (id: number) => { setDone(''); setChosen(marks.filter((m) => m.id !== id).at(-1)?.id ?? -1); setMarks((all) => all.filter((m) => m.id !== id)); };
 
   async function finish() {
     if (!doc) return;
@@ -196,7 +231,7 @@ export default function Sign() {
         {problem && <p role="alert" style={{ color: 'var(--bad)', fontWeight: 600 }}>{problem}</p>}
         <SignaturePad onUse={place} />
         <p className="note" role="status">
-          {done || (marks.length ? 'Drag the signature to move it. Pull its corner to resize.' : 'It lands on the page you are looking at.')}
+          {done || (marks.length ? marks.length > 1 ? 'Tap a signature to move, resize or remove it.' : 'Drag the signature to move it. Pull its corner to resize.' : 'It lands on the page you are looking at.')}
         </p>
         <button className="btn" disabled={busy || !marks.length} onClick={finish}>{busy ? 'Saving' : 'Save signed PDF'}</button>
         <Pick className="plain" accept="application/pdf" onFiles={add}>{opening ? 'Opening' : 'Choose another PDF'}</Pick>
@@ -211,11 +246,11 @@ export default function Sign() {
                 aria-label="Signature. Arrow keys move it, plus and minus resize it, Delete removes it."
                 style={{ left: `${m.x * 100}%`, top: `${m.y * 100}%`, width: `${m.w * 100}%`, height: `${heightOf(m, s) * 100}%` }}
                 onPointerDown={(e) => grab(e, m, false)} onPointerMove={pull} onPointerUp={release} onPointerCancel={release}
-                onKeyDown={(e) => keys(e, m)}
+                onFocus={() => setChosen(m.id)} onKeyDown={(e) => keys(e, m)}
               >
                 <img src={m.signature.url} alt="" draggable={false} />
-                <button onPointerDown={(e) => e.stopPropagation()} onClick={() => drop(m.id)}>Remove</button>
-                <span className="grip" onPointerDown={(e) => grab(e, m, true)} onPointerMove={pull} onPointerUp={release} onPointerCancel={release} />
+                {chosen === m.id && <><button onPointerDown={(e) => e.stopPropagation()} onClick={() => drop(m.id)}>Remove</button>
+                <span className="grip" onPointerDown={(e) => grab(e, m, true)} onPointerMove={pull} onPointerUp={release} onPointerCancel={release} /></>}
               </div>
             ))}
           </Leaf>

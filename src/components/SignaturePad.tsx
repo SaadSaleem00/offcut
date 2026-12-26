@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 
-export type Signature = { url: string; png: ArrayBuffer; ratio: number };
+export type Signature = { url: string; png: ArrayBuffer; ratio: number; /** Pixels of ink from side to side. */ width: number };
 const INKS = { Blue: '#1a3fc4', Black: '#111111' };
 
+const SMALLEST = 80; // a dot keeps some space around it, so it stays a dot and is easy to grab
 /** Cuts away the empty space around the ink so the signature can be placed tightly. */
 async function trim(source: HTMLCanvasElement): Promise<Signature | null> {
   const { width, height } = source;
@@ -18,12 +19,13 @@ async function trim(source: HTMLCanvasElement): Promise<Signature | null> {
   }
   if (right < 0) return null;
   const out = document.createElement('canvas');
-  out.width = right - left + 1;
-  out.height = bottom - top + 1;
-  out.getContext('2d')!.drawImage(source, -left, -top);
+  const w = right - left + 1, h = bottom - top + 1;
+  out.width = Math.max(SMALLEST, w);
+  out.height = Math.max(SMALLEST, h);
+  out.getContext('2d')!.drawImage(source, Math.round((out.width - w) / 2) - left, Math.round((out.height - h) / 2) - top);
   const blob = await new Promise<Blob | null>((r) => out.toBlob(r, 'image/png'));
   if (!blob) return null;
-  return { url: out.toDataURL('image/png'), png: await blob.arrayBuffer(), ratio: out.width / out.height };
+  return { url: out.toDataURL('image/png'), png: await blob.arrayBuffer(), ratio: out.width / out.height, width: out.width };
 }
 
 export default function SignaturePad({ onUse }: { onUse: (s: Signature) => void }) {

@@ -37,7 +37,9 @@ export const tools: Tool[] = [
 
 export const bySlug = (slug: string) => tools.find((t) => t.slug === slug)!;
 
+/** What file pickers offer. HEIC and TIFF need their endings too, because Windows does not know their type. */
+export const IMAGES = 'image/jpeg,image/png,image/webp,image/avif,image/bmp,image/gif,image/tiff,image/heic,image/heif,.heic,.heif,.tif,.tiff';
 export const kindOf = (file: File): Tool['kind'] | null =>
   file.type === 'application/pdf' || /\.pdf$/i.test(file.name) ? 'pdf'
-    : /^image\/(jpeg|png|webp|avif|bmp)$/.test(file.type) ? 'image'
+    : /^image\/(jpeg|png|webp|avif|bmp|gif|tiff|heic|heif)$/.test(file.type) || /\.(hei[cf]|tiff?)$/i.test(file.name) ? 'image'
     : null;

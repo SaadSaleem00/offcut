@@ -3,13 +3,13 @@ import Pick from './Pick';
 import { useFiles } from './useFiles';
 import { ImagePool } from '../lib/image-pool';
 import { save, size, stem, whenIdle } from '../lib/files';
-import { kindOf } from '../tools';
+import { needsOpening, openImage } from '../lib/open-image';
+import { IMAGES, kindOf } from '../tools';
 import type { Format, ImageReply } from '../workers/image.worker';
 
 type Item = { id: number; file: File; url: string; busy: boolean; out?: Blob; name: string; kept?: boolean; error?: string };
 type Settings = { quality: number; format: Format | 'same' };
 
-const ACCEPT = 'image/jpeg,image/png,image/webp,image/avif,image/bmp';
 const EXT: Record<Format, string> = { jpeg: 'jpg', webp: 'webp', png: 'png' };
 let nextId = 0;
 
@@ -19,6 +19,7 @@ export default function Compress() {
   const [problem, setProblem] = useState('');
   const pool = useRef<ImagePool>(null);
   const round = useRef(0);
+  const opened = useRef(new Map<number, File>()); // HEIC and TIFF, already turned into something the browser can show
   const live = useRef(items);
   live.current = items;
   const now = useRef(settings);
@@ -27,9 +28,21 @@ export default function Compress() {
 
   useEffect(() => whenIdle(() => { getPool().warm(); void import('fflate').catch(() => {}); }), []);
 
-  function start(item: Pending) {
+  async function start(item: Pending) {
     const mine = round.current;
-    getPool().run({ file: item.file, ...now.current }, (reply) => {
+    let file = opened.current.get(item.id) ?? item.file;
+    if (needsOpening(file)) {
+      try {
+        const pages = await openImage(getPool(), file);
+        file = pages[0];
+        if (pages.length > 1) setProblem(`${item.file.name} has ${pages.length} pages. Only the first is used here. Images to PDF keeps them all.`);
+      } catch (e) { if (mine === round.current) finish(item.id, { error: (e as Error).message }); return; }
+      opened.current.set(item.id, file);
+      const url = URL.createObjectURL(file);
+      setItems((all) => all.map((it) => (it.id === item.id ? { ...it, url } : it)));
+      if (mine !== round.current) return;
+    }
+    getPool().run({ file, ...now.current }, (reply) => {
       if (mine === round.current) finish(item.id, reply);
     });
   }
@@ -50,8 +63,8 @@ export default function Compress() {
 
   function add(files: File[]) {
     const good = files.filter((f) => kindOf(f) === 'image');
-    setProblem(good.length < files.length ? 'Some files were skipped. This tool opens JPG, PNG, WebP, AVIF and BMP.' : '');
-    const fresh = good.map((file): Item => ({ id: nextId++, file, url: URL.createObjectURL(file), busy: true, name: file.name }));
+    setProblem(good.length < files.length ? 'Some files were skipped. This tool opens JPG, PNG, HEIC, WebP, AVIF, GIF, BMP and TIFF.' : '');
+    const fresh = good.map((file): Item => ({ id: nextId++, file, url: needsOpening(file) ? '' : URL.createObjectURL(file), busy: true, name: file.name }));
     setItems((all) => [...all, ...fresh]);
     fresh.forEach(start);
   }
@@ -75,6 +88,7 @@ export default function Compress() {
 
   function remove(item: Item) {
     URL.revokeObjectURL(item.url);
+    opened.current.delete(item.id);
     setItems((all) => all.filter((it) => it.id !== item.id));
   }
 
@@ -101,8 +115,8 @@ export default function Compress() {
         {problem && <p className="problem" role="alert">{problem}</p>}
         <div className="empty">
           <strong>Drop images here</strong>
-          <p>Add as many as you like. JPG, PNG, WebP, AVIF and BMP all work.</p>
-          <Pick accept={ACCEPT} multiple onFiles={add}>Choose images</Pick>
+          <p>Add as many as you like. JPG, PNG, HEIC, WebP, AVIF, GIF, BMP and TIFF all work.</p>
+          <Pick accept={IMAGES} multiple onFiles={add}>Choose images</Pick>
         </div>
       </>
     );
@@ -112,6 +126,7 @@ export default function Compress() {
   const before = done.reduce((n, it) => n + it.file.size, 0);
   const after = done.reduce((n, it) => n + it.out!.size, 0);
   const busy = items.some((it) => it.busy);
+  const grew = !busy && done.some((it) => it.name.endsWith('.png') && it.out!.size > it.file.size);
   const lossless = settings.format === 'png' || (settings.format === 'same' && items.every((it) => it.file.type === 'image/png'));
 
   return (
@@ -133,10 +148,11 @@ export default function Compress() {
             </select>
           </label>
           <div className="end">
-            <Pick className="plain" accept={ACCEPT} multiple onFiles={add}>Add images</Pick>
+            <Pick className="plain" accept={IMAGES} multiple onFiles={add}>Add images</Pick>
             {items.length > 1 && <button className="btn" disabled={busy || !done.length} onClick={saveAll}>Save all</button>}
           </div>
-          {lossless && <p className="note">PNG keeps every pixel, so it shrinks less. For photos, save as WebP.</p>}
+          {grew ? <p className="note" role="status">PNG makes photos bigger, not smaller. <button className="plain" onClick={() => change({ ...settings, format: 'webp' })}>Save as WebP instead</button></p>
+            : lossless && <p className="note">PNG keeps every pixel, so it shrinks less. For photos, save as WebP.</p>}
         </div>
         <ul className="cuts">
           {items.map((it) => {
@@ -144,12 +160,12 @@ export default function Compress() {
             const percent = Math.round((1 - share) * 100);
             return (
               <li key={it.id} aria-busy={it.busy}>
-                <img src={it.url} alt="" decoding="async" />
+                <img src={it.url || undefined} alt="" decoding="async" />
                 <div>
                   <p className="line">
                     <span className="name">{it.file.name}</span>
                     {it.error ? <span className="err">{it.error}</span>
-                      : it.busy ? <span>Working on {size(it.file.size)}</span>
+                      : it.busy ? <span>Working on {size(it.file.size)}{it.file.size > 8e6 && '. Big photos take a few seconds.'}</span>
                       : it.kept ? <span>Already as small as it gets, {size(it.file.size)}</span>
                       : <span>{size(it.file.size)} to <b>{size(it.out!.size)}</b>, {percent >= 0 ? `${percent}% smaller` : `${-percent}% bigger`}</span>}
                   </p>

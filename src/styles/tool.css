@@ -59,7 +59,7 @@
 .pages { display: grid; gap: 1.75rem; justify-items: center; }
 .leaf { position: relative; width: 100%; max-width: 860px; background: #fff; box-shadow: 0 2px 3px #0003, 0 14px 30px -12px #0008; }
 .leaf > canvas { display: block; width: 100%; height: 100%; }
-.mark { position: absolute; cursor: move; touch-action: none; outline: 1.5px dashed var(--pen); outline-offset: 3px; }
+.mark { position: absolute; cursor: move; touch-action: none; z-index: 1; outline: 1.5px dashed var(--pen); outline-offset: 3px; }
 .mark:focus-visible { outline: 3px solid var(--pen); box-shadow: none; }
 .mark img { display: block; width: 100%; height: 100%; pointer-events: none; user-select: none; }
 .mark .grip { position: absolute; right: -14px; bottom: -14px; width: 28px; height: 28px; background: var(--pen); border: 3px solid #fff; border-radius: 50%; cursor: nwse-resize; touch-action: none; }
