@@ -19,7 +19,7 @@ export async function start() {
   const errors = [], outside = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && !m.text().includes('too coarse for baseline JPEG') && errors.push(m.text()));
-  page.on('request', (r) => { if (r.method() !== 'GET' || !/^(http:\/\/localhost|blob:|data:)/.test(r.url())) outside.push(`${r.method()} ${r.url()}`); });
+  page.on('request', (r) => { if (r.method() !== 'GET' || !(r.url().startsWith(BASE) || /^(blob:|data:)/.test(r.url()))) outside.push(`${r.method()} ${r.url()}`); });
   const end = async () => {
     ok(errors.length === 0, `no console errors ${errors.join(' | ')}`);
     ok(outside.length === 0, `no uploads and no outside requests ${outside.join(' ')}`);

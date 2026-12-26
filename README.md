@@ -2,6 +2,8 @@
 
 Eighteen small tools for the jobs you want finished in twenty seconds. Open one, drop your file, save the result.
 
+**[Open Offcut](https://offcut-seven.vercel.app)**
+
 Your files are never uploaded. Everything runs in your own browser, so once a tool has loaded it even works with the Wi-Fi off. No account, no watermark.
 
 ![The Offcut home page](docs/home.png)
