@@ -1,0 +1,14 @@
+---
+import Base from './Base.astro';
+import '../styles/tool.css';
+import { bySlug, stock } from '../tools';
+const { slug } = Astro.props as { slug: string };
+const tool = bySlug(slug);
+---
+<Base title={`${tool.title} | Offcut`} description={`${tool.description} Free, no sign-up.`} current={slug}>
+  <div class="tool" style={`--stock: var(--${stock[tool.group]})`}>
+    <div class="tool-head"><h1>{tool.name}</h1><p>{tool.kind ? 'Your files stay on this device.' : tool.hint}</p></div>
+    <div style={`view-transition-name: ${slug}`}><slot /></div>
+    <noscript><p class="problem">This tool runs inside your browser, so it needs JavaScript turned on.</p></noscript>
+  </div>
+</Base>

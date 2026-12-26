@@ -1,0 +1,41 @@
+---
+import '../styles/base.css';
+import { tools, bySlug, stock } from '../tools';
+interface Props { title: string; description: string; current?: string; home?: boolean }
+const { title, description, current, home } = Astro.props;
+const group = current ? bySlug(current).group : undefined;
+const near = tools.filter((t) => t.group === group);
+const rules = JSON.stringify({ prefetch: [{ where: { href_matches: '/*' }, eagerness: 'moderate' }] });
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#0d5445" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/familjen.woff2" as="font" type="font/woff2" crossorigin />
+    <script type="speculationrules" is:inline set:html={rules} />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="/">
+        <svg viewBox="0 0 30 26" aria-hidden="true"><path fill="#fff" d="m0 1 26-1v7L0 8z"/><path fill="#ffd23f" d="m4 10 26-1v7L4 17z"/><path fill="#ff9a78" d="m0 19 21-1v7L0 26z"/></svg>
+        Offcut
+      </a>
+      {!home && <nav aria-label="Main"><a href="/">All tools</a></nav>}
+    </header>
+    <main><slot /></main>
+    {group && (
+      <nav class="near" aria-label={`More ${group} tools`} style={`--stock: var(--${stock[group]})`}>
+        {near.map((t) => <a href={`/${t.slug}/`} aria-current={current === t.slug ? 'page' : undefined}>{t.name}</a>)}
+      </nav>
+    )}
+    <footer class="foot">
+      <p>Offcut never uploads your files.</p>
+      <p>Free, with no account and no watermark.</p>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,28 @@
+import { start, ok, BASE, pdf, downloaded, clickText, sleep, textHas, dir } from './kit.mjs';
+import { PDFDocument } from '@cantoo/pdf-lib';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+const { page, end } = await start();
+const a = await pdf('a.pdf', [{ label: 'A1' }, { label: 'A2' }]);
+const b = await pdf('b.pdf', [{ label: 'B1', size: [842, 595] }]);
+const c = await pdf('c.pdf', [{ label: 'C1', size: [300, 300] }]);
+await page.goto(`${BASE}/merge-pdf/`, { waitUntil: 'networkidle0' });
+await sleep(2500);
+await page.setOfflineMode(true);
+await (await page.$('input[type=file]')).uploadFile(a, b, c);
+await textHas(page, '3 files, 4 pages');
+await sleep(600);
+ok(await page.$$eval('.pile canvas:not([hidden])', (x) => x.length) === 3, 'three first pages drawn offline');
+await page.screenshot({ path: '.taste-skill/shots/merge.png' });
+await page.click('[aria-label="Move c.pdf earlier"]'); await page.click('[aria-label="Move c.pdf earlier"]');
+const t = Date.now(); await clickText(page, 'Merge and save');
+const out = await PDFDocument.load(await downloaded('merged.pdf')); console.log(`TIME  merge: ${Date.now() - t} ms`);
+ok(JSON.stringify(out.getPages().map((p) => Math.round(p.getWidth()))) === '[300,595,595,842]', 'merged in the chosen order');
+const li = await page.$$('.pile li');
+await li[0].drag(li[2]).catch(() => {}); // native drag support differs by Chrome build
+const bad = join(dir, 'bad.pdf'); writeFileSync(bad, 'nope');
+await (await page.$('input[type=file]')).uploadFile(bad);
+await textHas(page, 'could not be read as a PDF');
+ok(await page.$eval('.bar .btn', (x) => x.disabled), 'damaged PDF blocks merging and says why');
+await page.setOfflineMode(false);
+await end();

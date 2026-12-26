@@ -1,0 +1,146 @@
+---
+import Base from '../layouts/Base.astro';
+import { tools, stock, type Group } from '../tools';
+const groups = Object.keys(stock) as Group[];
+---
+<Base title="Offcut: quick tools that never upload your files" description="Merge, split and sign PDFs, shrink photos to an exact size, count words, make QR codes and more. Free, no sign-up, nothing uploaded." home>
+  <section class="open">
+    <h1>What do you need to do?</h1>
+    <form id="ask" role="search">
+      <input id="q" type="search" aria-label="Say what you need to do" placeholder="jpg to pdf" autocomplete="off" enterkeyhint="go" />
+      <label class="btn">Choose a file<input id="pick" class="sr" type="file" multiple accept="application/pdf,image/jpeg,image/png,image/webp,image/avif,image/bmp" /></label>
+    </form>
+    <p id="status" role="status">Say it in your own words, or drop a file anywhere.</p>
+  </section>
+
+  <section class="cutting" id="tools" aria-label="Tools">
+    <div class="tabs" role="group" aria-label="Show one kind">
+      {groups.map((g) => <button data-group={g} aria-pressed="false" style={`--stock: var(--${stock[g]})`}>{g}</button>)}
+      <button class="all" id="all" hidden>Show all</button>
+    </div>
+    <ul class="strips">
+      {tools.map((t) => (
+        <li data-slug={t.slug} data-kind={t.kind} data-group={t.group} style={`--stock: var(--${stock[t.group]}); view-transition-name: ${t.slug}`}>
+          <a href={`/${t.slug}/`}><span class="big">{t.name}</span><span>{t.hint}</span></a>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="proof">
+    <h2>Turn off your Wi‑Fi and try it.</h2>
+    <p>Open a tool, wait a few seconds, then disconnect. It keeps working, because your own device does the job. There is no upload to wait for and no copy of your file on a server.</p>
+  </section>
+</Base>
+
+<script>
+  import { tools, kindOf } from '../tools';
+  import { score } from '../lib/search';
+  import { putFiles, clearFiles } from '../lib/handoff';
+
+  const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
+  const q = $<HTMLInputElement>('#q'), picker = $<HTMLInputElement>('#pick'), status = $('#status'), all = $('#all');
+  const list = $('.strips');
+  const strips = [...list.querySelectorAll<HTMLElement>('li')];
+  const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-group][aria-pressed]')];
+  const hello = status.textContent!;
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+  /** Shows the given tools in order. Strips slide from where they were to where they belong. */
+  function show(slugs: string[] | null) {
+    const old = new Map(strips.map((s) => [s, s.hidden ? null : s.getBoundingClientRect()]));
+    for (const s of strips) s.hidden = slugs !== null && !slugs.includes(s.dataset.slug!);
+    const order = slugs ?? tools.map((t) => t.slug);
+    list.append(...[...strips].sort((a, b) => order.indexOf(a.dataset.slug!) - order.indexOf(b.dataset.slug!)));
+    all.hidden = slugs === null;
+    if (still.matches) return;
+    for (const s of strips) {
+      if (s.hidden) continue;
+      const from = old.get(s), to = s.getBoundingClientRect();
+      s.animate(from ? [{ translate: `${from.left - to.left}px ${from.top - to.top}px` }, { translate: '0 0' }] : [{ opacity: 0, translate: '3rem 0' }, { opacity: 1, translate: '0 0' }],
+        { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    }
+  }
+  function press(group: string | null) { for (const t of tabs) t.setAttribute('aria-pressed', String(t.dataset.group === group)); }
+  function reset() { press(null); show(null); status.textContent = hello; }
+
+  function search() {
+    const text = q.value.trim();
+    press(null);
+    if (!text) { reset(); return []; }
+    const found = tools.map((t) => ({ t, s: score(t, text) })).filter((x) => x.s > 0).sort((a, b) => b.s - a.s);
+    const best = found.filter((x) => x.s >= found[0].s * 0.45).map((x) => x.t.slug);
+    if (best.length && found[0].s < 3) { show(best); status.textContent = 'We do not have that exact tool yet. These are the closest.'; return []; }
+    if (best.length) { show(best); status.textContent = `Press Enter for “${tools.find((t) => t.slug === best[0])!.name}”.`; }
+    else { show(null); status.textContent = 'No tool does that yet. Here is everything we have.'; }
+    return best;
+  }
+  q.addEventListener('input', search);
+  $('#ask').addEventListener('submit', (e) => { e.preventDefault(); const best = search(); if (best.length) location.href = `/${best[0]}/`; });
+  all.addEventListener('click', () => { q.value = ''; reset(); void clearFiles().catch(() => {}); });
+  for (const t of tabs) t.addEventListener('click', () => {
+    const on = t.getAttribute('aria-pressed') === 'true';
+    q.value = '';
+    reset();
+    if (!on) { press(t.dataset.group!); show(tools.filter((x) => x.group === t.dataset.group).map((x) => x.slug)); }
+  });
+  addEventListener('pageshow', () => { void clearFiles().catch(() => {}); picker.value = ''; if (q.value) search(); else reset(); });
+
+  async function receive(files: File[]) {
+    if (!files.length) return;
+    q.value = '';
+    reset();
+    const kinds = new Set(files.map(kindOf));
+    const kind = [...kinds][0];
+    if (kinds.size > 1) { status.textContent = 'Those are different kinds of file. Drop images or PDFs, one kind at a time.'; return; }
+    if (!kind) { status.textContent = 'No tool here can open that yet. Try a PDF, JPG, PNG or WebP.'; return; }
+    try { await putFiles(files); } catch { status.textContent = 'This window blocks storage, so open a tool and add the file there.'; return; }
+    show(tools.filter((t) => t.kind === kind).map((t) => t.slug));
+    status.textContent = files.length === 1 ? `${files[0].name} is ready. Pick what to do with it.` : `${files.length} files are ready. Pick what to do with them.`;
+  }
+  picker.addEventListener('change', () => receive([...(picker.files ?? [])]));
+  window.addEventListener('paste', (e) => { if (e.clipboardData?.files.length) { e.preventDefault(); void receive([...e.clipboardData.files]); } });
+  window.addEventListener('dragover', (e) => { e.preventDefault(); document.body.classList.add('dropping'); });
+  window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
+  window.addEventListener('drop', (e) => {
+    e.preventDefault();
+    document.body.classList.remove('dropping');
+    void receive([...(e.dataTransfer?.files ?? [])]);
+  });
+</script>
+
+<style>
+  .open { overflow-x: clip; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; padding: clamp(1.25rem, 4vw, 3.25rem) var(--gap) 0; }
+  h1 { font-size: clamp(2.5rem, 1.1rem + 5.4vw, 5.6rem); line-height: .96; letter-spacing: -.035em; font-weight: 700; }
+  form { display: flex; align-items: center; gap: .75rem; max-width: 60rem; padding: .7rem .8rem .7rem 0; background: var(--white); color: var(--ink); clip-path: polygon(0 3%, 100% 0, 99.7% 98%, .3% 100%); }
+  #q { flex: 1; min-width: 0; height: 60px; padding: 0 1.4rem; border: 0; background: none; font-size: clamp(1.35rem, 1rem + 1.3vw, 2rem); font-weight: 600; letter-spacing: -.01em; }
+  #q::placeholder { color: #6a7872; font-weight: 450; }
+  #q:focus-visible { outline: 0; box-shadow: inset 0 -4px var(--ink); }
+  #status { font-size: 1.15rem; overflow-wrap: anywhere; min-height: 1.75rem; }
+  .cutting { overflow-x: clip; padding: 1.5rem var(--gap) clamp(2.5rem, 5vw, 4.5rem); }
+  .tabs { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; margin-bottom: 1rem; }
+  .tabs button { display: inline-flex; align-items: center; gap: .55rem; min-height: 44px; padding: 0; border: 0; background: none; text-underline-offset: .3em; }
+  .tabs [data-group]::before { content: ''; width: 24px; height: 13px; background: var(--stock); clip-path: polygon(0 12%, 100% 0, 96% 100%, 5% 90%); }
+  .tabs button:hover, .tabs [aria-pressed='true'], .tabs .all { text-decoration: underline; text-decoration-thickness: 2px; }
+  .strips { display: flex; flex-wrap: wrap; gap: clamp(.6rem, 1.1vw, .95rem); }
+  .strips li { flex: 1 1 auto; max-width: 46rem; filter: drop-shadow(0 2px 2px #0004) drop-shadow(0 9px 10px #0003); transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+  .strips li:nth-child(3n + 1) { rotate: -.6deg; }
+  .strips li:nth-child(3n + 2) { rotate: .4deg; }
+  .strips li:nth-child(4n) { rotate: -.25deg; }
+  .strips a { display: grid; gap: .3rem; height: 100%; align-content: center; padding: clamp(1rem, 1.9vw, 1.7rem) clamp(1rem, 2vw, 1.8rem); background: var(--stock); color: var(--ink); text-decoration: none; clip-path: polygon(0 3%, 100% 0, 99.3% 97%, .8% 100%); }
+  .strips li:nth-child(even) a { clip-path: polygon(.7% 0, 99.4% 4%, 100% 100%, 0 97%); }
+  .strips a:focus-visible { outline-offset: -7px; box-shadow: none; }
+  .big { font-size: clamp(1.6rem, 1rem + 1.7vw, 2.75rem); line-height: 1; font-weight: 700; letter-spacing: -.03em; }
+  @media (hover: hover) { .strips li:hover { transform: translateY(-5px) rotate(-.6deg); } }
+  :global(.dropping) .open { outline: 4px dashed var(--on-mat); outline-offset: -8px; }
+  .proof { display: grid; grid-template-columns: minmax(0, 8fr) minmax(16rem, 5fr); gap: 1.5rem clamp(1.5rem, 4vw, 4rem); align-items: end; padding: clamp(3rem, 7vw, 6rem) var(--gap); background: var(--white); color: var(--ink); }
+  .proof h2 { font-size: clamp(2.4rem, 1rem + 5.5vw, 6.2rem); line-height: .94; letter-spacing: -.04em; max-width: 10ch; }
+  .proof p { max-width: 44ch; font-size: 1.15rem; }
+  @media (max-width: 860px) { .proof { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 560px) {
+    form { flex-wrap: wrap; padding: .4rem .8rem .8rem; }
+    #q { flex-basis: 100%; padding: 0 .3rem; }
+    form .btn { flex: 1; }
+    .strips a { padding: 1rem; }
+  }
+</style>
