@@ -114,20 +114,21 @@ async function compress(job: ImageJob): Promise<ImageReply> {
   return { format: target, blob: new Blob([bytes], { type: `image/${target}` }) };
 }
 
-self.onmessage = async ({ data }: MessageEvent<ImageJob | 'warm'>) => {
+export async function handle(data: ImageJob | 'warm', post: (reply: ImageReply) => void) {
   if (data === 'warm') {
     await Promise.allSettled([initJpeg(), initWebp(), readyPng()]);
     return;
   }
   if (data.open) {
-    try { self.postMessage({ pages: await toPlain(data.file) } satisfies ImageReply); }
-    catch (e) { self.postMessage({ error: (e as Error)?.message || 'This image could not be opened.' } satisfies ImageReply); }
+    try { post({ pages: await toPlain(data.file) }); }
+    catch (e) { post({ error: (e as Error)?.message || 'This image could not be opened.' }); }
     return;
   }
   try {
-    self.postMessage(await compress(data));
+    post(await compress(data));
   } catch (e) {
     console.error(e);
-    self.postMessage({ error: 'This image could not be compressed. It may be too large for this device.' } satisfies ImageReply);
+    post({ error: 'This image could not be compressed. It may be too large for this device.' });
   }
-};
+}
+if (typeof document === 'undefined') self.onmessage = ({ data }) => handle(data, (reply) => self.postMessage(reply));

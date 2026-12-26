@@ -29,9 +29,9 @@ export async function openPdf(file: Blob): Promise<PDFDocumentProxy> {
 
 export function pdfProblem(error: unknown): string {
   const e = error as Error;
-  if (e?.name === 'ProtectedPdf') return 'This PDF is protected against changes. Unlock it first, then add it again.';
+  if (e?.name === 'ProtectedPdf') return 'This PDF is protected against changes. Use Unlock a PDF first, then add the new copy here.';
   if (e?.name === 'PasswordException' || /encrypt|password/i.test(e?.message ?? '')) {
-    return 'This PDF is locked with a password. Unlock it first, then add it again.';
+    return 'This PDF is locked with a password. Use Unlock a PDF first, then add the new copy here.';
   }
   return 'This file could not be read as a PDF. It may be damaged.';
 }

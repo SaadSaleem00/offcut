@@ -1,10 +1,19 @@
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFObjectCopier, PDFRef, PDFString, degrees, type PDFPage } from '@cantoo/pdf-lib';
 
+import { shrink, type Level } from './pdf-shrink';
+import { crop, numbers, protect, redact, unlock, watermark, type Numbers, type Rect, type Shot, type Watermark } from './pdf-more';
+
 export type Stamp = { page: number; x: number; y: number; width: number; height: number; rotate: number; png: ArrayBuffer };
 export type PdfJob = { type: 'merge'; files: File[] } | { type: 'sign'; file: File; stamps: Stamp[] }
   | { type: 'pages'; file: File; pages: { index: number; turn: number }[] }
-  | { type: 'images'; files: File[]; paper: 'a4' | 'fit' };
-export type PdfReply = { id: number; bytes?: ArrayBuffer; error?: string };
+  | { type: 'images'; files: File[]; paper: 'a4' | 'fit' }
+  | { type: 'shrink'; file: File; level: Level }
+  | { type: 'watermark'; file: File; mark: Watermark }
+  | { type: 'numbers'; file: File; numbers: Numbers }
+  | { type: 'crop'; file: File; boxes: (Rect | null)[] }
+  | { type: 'redact'; file: File; shots: Shot[] }
+  | { type: 'protect' | 'unlock'; file: File; password: string };
+export type PdfReply = { id: number; step?: [number, number]; bytes?: ArrayBuffer; error?: string };
 
 const N = PDFName.of;
 const widgets = (page: PDFPage) => {
@@ -141,15 +150,23 @@ async function images(files: File[], paper: 'a4' | 'fit') {
   return out.save();
 }
 
-self.onmessage = async ({ data: { id, job } }: MessageEvent<{ id: number; job: PdfJob }>) => {
+export async function handle({ id, job }: { id: number; job: PdfJob }, post: (reply: PdfReply, move?: Transferable[]) => void) {
   try {
     const out = job.type === 'merge' ? await merge(job.files)
       : job.type === 'sign' ? await sign(job.file, job.stamps)
       : job.type === 'pages' ? await pages(job.file, job.pages)
-      : await images(job.files, job.paper);
+      : job.type === 'images' ? await images(job.files, job.paper)
+      : job.type === 'shrink' ? await shrink(job.file, job.level, (done, all) => post({ id, step: [done, all] }))
+      : job.type === 'watermark' ? await watermark(job.file, job.mark)
+      : job.type === 'numbers' ? await numbers(job.file, job.numbers)
+      : job.type === 'crop' ? await crop(job.file, job.boxes)
+      : job.type === 'redact' ? await redact(job.file, job.shots)
+      : job.type === 'protect' ? await protect(job.file, job.password)
+      : await unlock(job.file, job.password);
     const bytes = out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength) as ArrayBuffer;
-    (self as unknown as DedicatedWorkerGlobalScope).postMessage({ id, bytes } satisfies PdfReply, [bytes]);
+    post({ id, bytes }, [bytes]);
   } catch (e) {
-    self.postMessage({ id, error: (e as Error).message } satisfies PdfReply);
+    post({ id, error: (e as Error).message });
   }
-};
+}
+if (typeof document === 'undefined') self.onmessage = ({ data }) => handle(data, (reply, move = []) => (self as unknown as DedicatedWorkerGlobalScope).postMessage(reply, move));

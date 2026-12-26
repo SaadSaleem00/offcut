@@ -41,7 +41,7 @@ function freeSpot(m: Mark, s: PageSize, others: Mark[]): Mark {
   return fit({ ...m, x: m.x + nudge, y: m.y + nudge }, s);
 }
 
-function Leaf({ pdf, index, size, children }: { pdf: PDFDocumentProxy; index: number; size: PageSize; children: React.ReactNode }) {
+export function Leaf({ pdf, index, size, children }: { pdf: PDFDocumentProxy; index: number; size: PageSize; children: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {

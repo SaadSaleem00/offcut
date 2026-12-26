@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import Copy from './Copy';
-import { count, fixes } from '../lib/text';
+import { count, direction, fixes } from '../lib/text';
 
 const num = (n: number) => n.toLocaleString('en');
 
@@ -11,7 +11,7 @@ export function WordCounter() {
   return (
     <div className="sheet write">
       <p className="tally" role="status"><b>{num(c.words)}</b> {c.words === 1 ? 'word' : 'words'} <b>{num(c.characters)}</b> {c.characters === 1 ? 'character' : 'characters'}</p>
-      <textarea aria-label="Your text" dir="auto" placeholder="Type or paste your text here" value={text} onChange={(e) => setText(e.target.value)} />
+      <textarea aria-label="Your text" dir={direction(text)} placeholder="Type or paste your text here" value={text} onChange={(e) => setText(e.target.value)} />
       <div className="bar">
         <p>{num(c.noSpaces)} without spaces, {num(c.sentences)} {c.sentences === 1 ? 'sentence' : 'sentences'}, {num(c.paragraphs)} {c.paragraphs === 1 ? 'paragraph' : 'paragraphs'}, {time} to read</p>
         <div className="end"><button className="plain" disabled={!text} onClick={() => setText('')}>Clear</button></div>
@@ -27,7 +27,7 @@ export function CleanText() {
   return (
     <div className="sheet write">
       <div className="chips bar" role="group" aria-label="Fixes">{Object.keys(fixes).map((n) => <button key={n} disabled={!text.trim()} onClick={() => fix(n)}>{n}</button>)}</div>
-      <textarea aria-label="Your text" dir="auto" placeholder="Paste your text here, then tap a fix above" value={text} onChange={(e) => { past.current = []; setText(e.target.value); }} />
+      <textarea aria-label="Your text" dir={direction(text)} placeholder="Paste your text here, then tap a fix above" value={text} onChange={(e) => { past.current = []; setText(e.target.value); }} />
       <div className="bar"><div className="end">
         <button className="plain" disabled={!past.current.length} onClick={() => setText(past.current.pop()!)}>Undo</button>
         <Copy text={text}>Copy text</Copy>

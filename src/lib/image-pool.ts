@@ -1,9 +1,10 @@
+import { makeEngine, type Engine } from './engine';
 import type { ImageJob, ImageReply } from '../workers/image.worker';
 
 type Task = { job: ImageJob; done: (reply: ImageReply) => void };
 
 export class ImagePool {
-  private idle: Worker[] = [];
+  private idle: Engine[] = [];
   private made = 0;
   private queue: Task[] = [];
   private max = Math.max(1, Math.min(
@@ -13,7 +14,7 @@ export class ImagePool {
 
   private make() {
     this.made++;
-    return new Worker(new URL('../workers/image.worker.ts', import.meta.url), { type: 'module' });
+    return makeEngine(() => new Worker(new URL('../workers/image.worker.ts', import.meta.url), { type: 'module' }), () => import('../workers/image.worker'));
   }
 
   warm() {

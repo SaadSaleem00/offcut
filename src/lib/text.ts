@@ -29,3 +29,6 @@ export const fixes: Record<string, (t: string) => string> = {
   'Remove duplicate lines': (t) => { const seen = new Set<string>(); return lines(t).filter((l) => !l.trim() || (!seen.has(l) && seen.add(l))).join('\n'); },
   'Sort lines A to Z': (t) => lines(t).filter((l) => l.trim()).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })).join('\n'),
 };
+
+// dir="auto" freezes Chrome on very long text
+export const direction = (s: string) => (/^[^\p{L}]*[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/u.test(s.slice(0, 2000)) ? 'rtl' : 'ltr');

@@ -13,9 +13,9 @@ type Settings = { quality: number; format: Format | 'same' };
 const EXT: Record<Format, string> = { jpeg: 'jpg', webp: 'webp', png: 'png' };
 let nextId = 0;
 
-export default function Compress() {
+export default function Compress({ convert = false }: { convert?: boolean }) {
   const [items, setItems] = useState<Item[]>([]);
-  const [settings, setSettings] = useState<Settings>({ quality: 75, format: 'same' });
+  const [settings, setSettings] = useState<Settings>(convert ? { quality: 90, format: 'jpeg' } : { quality: 75, format: 'same' });
   const [problem, setProblem] = useState('');
   const pool = useRef<ImagePool>(null);
   const round = useRef(0);
@@ -52,11 +52,11 @@ export default function Compress() {
       if (it.id !== id) return it;
       if (!reply.blob || !reply.format) return { ...it, busy: false, out: undefined, error: reply.error };
       const sameKind = reply.blob.type === it.file.type;
-      const kept = sameKind && reply.blob.size >= it.file.size;
+      const kept = !convert && sameKind && reply.blob.size >= it.file.size;
       return {
         ...it, busy: false, error: undefined, kept,
         out: kept ? it.file : reply.blob,
-        name: kept ? it.file.name : `${stem(it.file.name)}-small.${EXT[reply.format]}`,
+        name: kept ? it.file.name : `${stem(it.file.name)}${convert ? '' : '-small'}.${EXT[reply.format]}`,
       };
     }));
   }
@@ -141,9 +141,9 @@ export default function Compress() {
           </label>
           <label className="field">Save as
             <select value={settings.format} onChange={(e) => change({ ...settings, format: e.target.value as Settings['format'] })}>
-              <option value="same">Same type</option>
-              <option value="webp">WebP</option>
+              {!convert && <option value="same">Same type</option>}
               <option value="jpeg">JPG</option>
+              <option value="webp">WebP</option>
               <option value="png">PNG</option>
             </select>
           </label>
@@ -151,7 +151,7 @@ export default function Compress() {
             <Pick className="plain" accept={IMAGES} multiple onFiles={add}>Add images</Pick>
             {items.length > 1 && <button className="btn" disabled={busy || !done.length} onClick={saveAll}>Save all</button>}
           </div>
-          {grew ? <p className="note" role="status">PNG makes photos bigger, not smaller. <button className="plain" onClick={() => change({ ...settings, format: 'webp' })}>Save as WebP instead</button></p>
+          {convert ? null : grew ? <p className="note" role="status">PNG makes photos bigger, not smaller. <button className="plain" onClick={() => change({ ...settings, format: 'webp' })}>Save as WebP instead</button></p>
             : lossless && <p className="note">PNG keeps every pixel, so it shrinks less. For photos, save as WebP.</p>}
         </div>
         <ul className="cuts">
@@ -167,9 +167,10 @@ export default function Compress() {
                     {it.error ? <span className="err">{it.error}</span>
                       : it.busy ? <span>Working on {size(it.file.size)}{it.file.size > 8e6 && '. Big photos take a few seconds.'}</span>
                       : it.kept ? <span>Already as small as it gets, {size(it.file.size)}</span>
+                      : convert ? <span><b>{it.name}</b>, {size(it.out!.size)}</span>
                       : <span>{size(it.file.size)} to <b>{size(it.out!.size)}</b>, {percent >= 0 ? `${percent}% smaller` : `${-percent}% bigger`}</span>}
                   </p>
-                  <div className="cut" aria-hidden="true"><i style={{ width: `${Math.min(100, share * 100)}%` }} /></div>
+                  {!convert && <div className="cut" aria-hidden="true"><i style={{ width: `${Math.min(100, share * 100)}%` }} /></div>}
                 </div>
                 <div className="acts">
                   <button className="plain" disabled={it.busy || !it.out} onClick={() => save(it.out!, it.name)} aria-label={`Save ${it.name}`}>Save</button>
@@ -179,7 +180,7 @@ export default function Compress() {
             );
           })}
         </ul>
-        {done.length > 1 && !busy && (
+        {!convert && done.length > 1 && !busy && (
           <p className="bar" role="status" style={{ borderTop: '1px solid var(--paper-line)' }}>
             <span>All together: {size(before)} to <b>{size(after)}</b></span>
           </p>
