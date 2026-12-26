@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import Pick from './Pick';
 import SignaturePad, { type Signature } from './SignaturePad';
@@ -134,7 +135,7 @@ export default function Sign() {
     const s = doc.sizes[page], w = startWidth(signature);
     const sized = fit({ id, page, x: 0, y: 0, w, signature }, s);
     const start = fit({ ...sized, x: (1 - sized.w) / 2, y: (best > 80 ? middle : 0.4) - heightOf(sized, s) / 2 }, s);
-    setMarks((all) => [...all, freeSpot(start, s, all.filter((m) => m.page === page))]);
+    flushSync(() => setMarks((all) => [...all, freeSpot(start, s, all.filter((m) => m.page === page))]));
     requestAnimationFrame(() => {
       const mark = document.querySelector<HTMLElement>(`[data-mark="${id}"]`);
       mark?.focus({ preventScroll: true });

@@ -18,7 +18,7 @@ export async function start(options = {}) {
   const page = await context.newPage();
   page.setDefaultTimeout(20000);
   const errors = [], outside = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => errors.push(`${page.url()} ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('request', (r) => { if (r.method() !== 'GET' || !(r.url().startsWith(BASE) || /^(blob:|data:)/.test(r.url()))) outside.push(r.url()); });
   const type = async (box, value) => { await box.click(); await page.keyboard.press('Control+A'); await page.keyboard.press('Delete'); if (value) await box.pressSequentially(value); };

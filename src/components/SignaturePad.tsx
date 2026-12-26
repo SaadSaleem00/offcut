@@ -22,9 +22,8 @@ async function trim(source: HTMLCanvasElement): Promise<Signature | null> {
   out.width = Math.max(SMALLEST, w);
   out.height = Math.max(SMALLEST, h);
   out.getContext('2d')!.drawImage(source, Math.round((out.width - w) / 2) - left, Math.round((out.height - h) / 2) - top);
-  const blob = await new Promise<Blob | null>((r) => out.toBlob(r, 'image/png'));
-  if (!blob) return null;
-  return { url: out.toDataURL('image/png'), png: await blob.arrayBuffer(), ratio: out.width / out.height, width: out.width };
+  const url = out.toDataURL('image/png');
+  return { url, png: Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0)).buffer, ratio: out.width / out.height, width: out.width };
 }
 
 export default function SignaturePad({ onUse }: { onUse: (s: Signature) => void }) {

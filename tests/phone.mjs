@@ -16,7 +16,7 @@ const wide = (n) => page.evaluate(() => document.documentElement.scrollWidth - i
 await test('crop', async () => {
   for (const [slug, file] of [['crop-image', 'photo.jpg'], ['crop-pdf', 'long.pdf']]) {
     await open(slug); await give(F + file); await page.waitForSelector('.frame'); await sleep(500); await middle('.leaf'); const g = () => page.locator('.frame').getAttribute('style'), a = await g(), c = await page.locator('.corner.nw').boundingBox();
-    await swipe(c.x + 10, c.y + 10, c.x + 80, c.y + 70); const b = await g(); ok(a !== b, `${slug}: a finger moves the corner`); await wide(slug); await shot(slug);
+    await swipe(c.x + 10, c.y + 10, c.x + 80, c.y + 70); await sleep(200); const b = await g(); ok(a !== b, `${slug}: a finger moves the corner`); await wide(slug); await shot(slug);
   }
 });
 await test('draw', async () => {

@@ -163,7 +163,7 @@ export function UnlockPdf() {
 
 const INKS = { Grey: '#6b7470', Red: '#c62828', Blue: '#1a3fc4', Black: '#111111' };
 type Ink = keyof typeof INKS;
-async function wordPicture(text: string, colour: string) {
+function wordPicture(text: string, colour: string) {
   const canvas = document.createElement('canvas'), c = canvas.getContext('2d')!;
   const font = (px: number) => `700 ${px}px Arial, 'Noto Sans', 'Segoe UI', sans-serif`;
   c.font = font(100);
@@ -173,8 +173,8 @@ async function wordPicture(text: string, colour: string) {
   canvas.height = Math.ceil(px * 1.7);
   c.font = font(px); c.fillStyle = colour; c.textAlign = 'center'; c.textBaseline = 'middle';
   c.fillText(text, canvas.width / 2, canvas.height / 2);
-  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'));
-  return { url: canvas.toDataURL('image/png'), png: await blob!.arrayBuffer(), ratio: canvas.width / canvas.height };
+  const url = canvas.toDataURL('image/png');
+  return { url, png: Uint8Array.from(atob(url.split(',')[1]), (ch) => ch.charCodeAt(0)).buffer, ratio: canvas.width / canvas.height };
 }
 export function WatermarkPdf() {
   const { doc, add, opening, problem, busy, saved, setSaved, finish } = usePdf();
@@ -184,13 +184,10 @@ export function WatermarkPdf() {
   const [strength, setStrength] = useState(25);
   const [slant, setSlant] = useState(true);
   const [tile, setTile] = useState(false);
-  const [pic, setPic] = useState<Awaited<ReturnType<typeof wordPicture>> | null>(null);
+  const [pic, setPic] = useState<ReturnType<typeof wordPicture> | null>(null);
   useEffect(() => {
-    let gone = false;
     setSaved(null);
-    if (!text.trim()) { setPic(null); return; }
-    void wordPicture(text.trim(), INKS[ink]).then((p) => { if (!gone) setPic(p); });
-    return () => { gone = true; };
+    setPic(text.trim() ? wordPicture(text.trim(), INKS[ink]) : null);
   }, [text, ink]);
   useEffect(() => setSaved(null), [wide, strength, slant, tile]);
   if (!doc) return <Empty note="Then type a word like DRAFT or your name to print across every page." {...{ opening, problem, add }} />;
