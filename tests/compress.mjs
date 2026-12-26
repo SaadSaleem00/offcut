@@ -7,7 +7,7 @@ const small = await picture(page, 'phone.jpg', 2000, 1500, 'image/jpeg');
 const big = await picture(page, 'camera.jpg', 4000, 3000, 'image/jpeg');
 const png = await picture(page, 'shot.png', 1200, 800, 'image/png');
 await sleep(2500);
-await page.setOfflineMode(true); // everything after this line runs with no internet
+await page.setOfflineMode(true);
 const settled = () => page.waitForFunction(() => document.querySelector('.cuts li') && !document.querySelector('[aria-busy=true]'), { timeout: 60000 });
 const lines = () => page.$$eval('.cuts .line', (l) => l.map((x) => x.innerText.replace(/\s+/g, ' ')));
 const input = () => page.$('input[type=file]');

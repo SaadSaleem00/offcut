@@ -11,7 +11,6 @@ import type { Stamp } from '../workers/pdf.worker';
 
 type PageSize = { width: number; height: number };
 type Doc = { file: File; pdf: PDFDocumentProxy; sizes: PageSize[] };
-/** Position and width are fractions of the page, so they hold at any screen size. */
 type Mark = { id: number; page: number; x: number; y: number; w: number; signature: Signature };
 let nextId = 0;
 
@@ -25,13 +24,11 @@ function fit(m: Mark, s: PageSize): Mark {
   return { ...sized, x: clamp(m.x, 1 - w), y: clamp(m.y, 1 - heightOf(sized, s)) };
 }
 
-/** Small marks stay small, normal names take up to 30% of the page, and long names get enough width to be read. */
 function startWidth(s: Signature) {
   const natural = (s.width * 0.3) / 595;
   return Math.min(natural, Math.max(0.3, Math.min(0.8, (14 * s.ratio) / 595)));
 }
 
-/** Finds an empty spot: first where you are looking, then further down, then further up. */
 function freeSpot(m: Mark, s: PageSize, others: Mark[]): Mark {
   const h = heightOf(m, s), step = h + 0.015;
   const spots = [m.y];
@@ -120,7 +117,6 @@ export default function Sign() {
     return () => removeEventListener('beforeunload', ask);
   }, [unsaved]);
 
-  /** Drops the signature on whichever page fills most of the screen. */
   function place(signature: Signature) {
     if (!doc) return;
     let page = 0, best = -1;
@@ -143,7 +139,6 @@ export default function Sign() {
       const mark = document.querySelector<HTMLElement>(`[data-mark="${id}"]`);
       mark?.focus({ preventScroll: true });
       const spot = mark?.getBoundingClientRect();
-      // Leave room for the Remove button above and the resize corner below
       if (spot && (spot.top < 64 || spot.bottom > innerHeight - 40)) mark!.scrollIntoView({ block: 'center' });
     });
   }
@@ -194,7 +189,6 @@ export default function Sign() {
     try {
       const stamps: Stamp[] = [];
       for (const m of marks) {
-        // PDF.js knows about rotated and cropped pages, so let it convert screen points to PDF points.
         const page = await doc.pdf.getPage(m.page + 1);
         const viewport = page.getViewport({ scale: 1 });
         const width = m.w * viewport.width;

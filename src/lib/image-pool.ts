@@ -2,7 +2,6 @@ import type { ImageJob, ImageReply } from '../workers/image.worker';
 
 type Task = { job: ImageJob; done: (reply: ImageReply) => void };
 
-/** Runs images side by side on spare processor cores, so the page itself never freezes. */
 export class ImagePool {
   private idle: Worker[] = [];
   private made = 0;
@@ -18,7 +17,6 @@ export class ImagePool {
   }
 
   warm() {
-    // Every worker loads its engines up front, so nothing is left to download if the connection drops.
     while (this.made < this.max) {
       const worker = this.make();
       worker.postMessage('warm');
@@ -31,7 +29,6 @@ export class ImagePool {
     this.pump();
   }
 
-  /** Forget work that has not started, for example after the quality slider moves. */
   clear() {
     this.queue = [];
   }

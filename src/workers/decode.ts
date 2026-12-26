@@ -2,7 +2,7 @@ import wasmUrl from 'libheif-js/libheif-wasm/libheif.wasm?url';
 
 const inBrowser = (file: Blob) => createImageBitmap(file);
 
-/** iPhone photos use a wider colour range. Missing that makes them look faded. */
+// iPhone photos are Display P3
 function isWide(bytes: Uint8Array) {
   const head = new TextDecoder('latin1').decode(bytes.subarray(0, 65536));
   return head.includes([...'Display P3'].join('\0'));
@@ -29,7 +29,7 @@ async function tiff(file: File) {
   const buffer = await file.arrayBuffer();
   const out: ImageBitmap[] = [];
   for (const page of UTIF.decode(buffer)) {
-    if (Number((page.t254 as number[] | undefined)?.[0] ?? 0) & 1) continue; // a small preview, not a page
+    if (Number((page.t254 as number[] | undefined)?.[0] ?? 0) & 1) continue; // thumbnail
     UTIF.decodeImage(buffer, page);
     if (!page.width || !page.height) continue;
     out.push(await createImageBitmap(new ImageData(new Uint8ClampedArray(UTIF.toRGBA8(page)), page.width, page.height)));
@@ -38,11 +38,10 @@ async function tiff(file: File) {
   return out;
 }
 
-/** Turns HEIC and TIFF files into ordinary JPG or PNG pictures, one for each page. */
 export async function toPlain(file: File): Promise<Blob[]> {
   const isTiff = /tiff?$/i.test(file.type) || /\.tiff?$/i.test(file.name);
   let pages: ImageBitmap[];
-  try { pages = [await (isTiff ? Promise.reject() : inBrowser(file))]; } // Safari can open HEIC by itself
+  try { pages = [await (isTiff ? Promise.reject() : inBrowser(file))]; } // Safari reads HEIC
   catch { pages = isTiff ? await tiff(file) : [await heic(file)]; }
   const out: Blob[] = [];
   for (const page of pages) {

@@ -7,7 +7,6 @@ const cases = [
 ];
 const url = `${BASE}/sign-pdf/`;
 const drawn = () => page.waitForFunction(() => { const c = document.querySelector('.leaf canvas'); return c && c.width > 300; });
-// Bounds of blue ink on page 1, as fractions of the page
 const ink = () => page.$eval('.leaf canvas', (c) => {
   const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let l = 1e9, r = -1, t = 1e9, b = -1;
   for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const i = (y * c.width + x) * 4; if (Math.abs(d[i] - 26) + Math.abs(d[i + 1] - 63) + Math.abs(d[i + 2] - 196) < 90) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); } }

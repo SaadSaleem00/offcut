@@ -11,7 +11,6 @@ import type { Format, ImageJob, ImageReply } from '../workers/image.worker';
 const EXT: Record<Format, string> = { jpeg: 'jpg', webp: 'webp', png: 'png' };
 const whole = (s: string, max: number) => { const n = Math.round(+s); return s.trim() && n >= 1 && n <= max ? n : undefined; };
 
-/** One photo in, one reshaped photo out. "kb" aims for a file size, "size" for pixels or a file type. */
 export default function Reshape({ mode }: { mode: 'kb' | 'size' }) {
   const kb = mode === 'kb';
   const [file, setFile] = useState<File | null>(null);

@@ -1,5 +1,3 @@
-// Carries files dropped on the home page over to the tool page. Stored on this device only,
-// and deleted as soon as the tool picks them up.
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open('offcut', 1);
@@ -31,6 +29,6 @@ export async function takeFiles(): Promise<File[]> {
     if (files) await clearFiles();
     return files ?? [];
   } catch {
-    return []; // private windows can block storage; the tool still works without it
+    return []; // private window
   }
 }

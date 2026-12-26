@@ -13,12 +13,11 @@ const widgets = (page: PDFPage) => {
   return refs.filter((r) => { const d = page.doc.context.lookup(r); return d instanceof PDFDict && d.get(N('Subtype')) === N('Widget'); });
 };
 
-/** A box can point back at its page, which would drag that whole page into the new file. The pointer is optional. */
+// /P would copy the whole page too
 function loosen(src: PDFDocument) {
   for (const page of src.getPages()) for (const ref of widgets(page)) src.context.lookup(ref, PDFDict).delete(N('P'));
 }
 
-/** Copied pages bring the look of their form boxes. This registers the boxes again, so they can still be filled in. */
 function keepForm(src: PDFDocument, out: PDFDocument, copies: PDFPage[], taken: Set<string>) {
   const from = src.catalog.lookupMaybe(N('AcroForm'), PDFDict);
   if (!from) return;
@@ -30,7 +29,7 @@ function keepForm(src: PDFDocument, out: PDFDocument, copies: PDFPage[], taken: 
     for (let up = ctx.lookup(ref, PDFDict).get(N('Parent')); up instanceof PDFRef && !chain.includes(up); up = ctx.lookup(ref, PDFDict).get(N('Parent'))) {
       ref = up; chain.push(ref); kind ??= ctx.lookup(ref, PDFDict).get(N('FT'));
     }
-    if (kind === N('Sig')) continue; // a digital signature is no longer valid once pages move
+    if (kind === N('Sig')) continue; // no longer valid
     chain.forEach((r) => alive.add(r));
     roots.add(ref);
   }
@@ -51,7 +50,7 @@ function keepForm(src: PDFDocument, out: PDFDocument, copies: PDFPage[], taken: 
     if (title instanceof PDFString || title instanceof PDFHexString) {
       const name = title.decodeText();
       let free = name;
-      for (let n = 2; taken.has(free); n++) free = `${name}_${n}`; // two boxes with one name would fill in together
+      for (let n = 2; taken.has(free); n++) free = `${name}_${n}`;
       taken.add(free);
       if (free !== name) field.set(N('T'), PDFHexString.fromText(free));
     }
@@ -115,7 +114,7 @@ async function images(files: File[], paper: 'a4' | 'fit') {
   for (const file of files) {
     let bitmap: ImageBitmap;
     try {
-      bitmap = await createImageBitmap(file); // also turns sideways phone photos upright
+      bitmap = await createImageBitmap(file);
     } catch {
       throw new Error(`“${file.name}” could not be opened as an image.`);
     }

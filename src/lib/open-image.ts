@@ -1,7 +1,6 @@
 import type { ImagePool } from './image-pool';
 import { stem } from './files';
 
-/** Browsers cannot show these by themselves, so they are turned into a JPG or PNG first. */
 export const needsOpening = (file: File) => /^image\/(hei[cf]|tiff)/.test(file.type) || /\.(hei[cf]|tiff?)$/i.test(file.name);
 
 export async function openImage(pool: ImagePool, file: File): Promise<File[]> {

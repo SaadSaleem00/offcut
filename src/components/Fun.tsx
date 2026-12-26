@@ -14,7 +14,6 @@ export function Wheel() {
   const timer = useRef(0);
   const names = text.split('\n').map((name, line) => ({ name: name.trim(), line })).filter((n) => n.name).slice(0, 60);
   const n = names.length;
-  // Neighbours must not share a colour, including where the last slice meets the first.
   const colour = (i: number) => PAPER[i === n - 1 && n > 1 && i % 5 === 0 ? 2 : i % 5];
   useEffect(() => { try { const kept = localStorage.getItem('wheel'); if (kept) setText(kept); } catch { /* storage blocked */ } return () => clearTimeout(timer.current); }, []);
   function edit(next: string) { setText(next); setWinner(null); try { localStorage.setItem('wheel', next); } catch { /* storage blocked */ } }
@@ -22,7 +21,7 @@ export function Wheel() {
   function spin() {
     if (spinning || n < 2) return;
     const won = pick(n);
-    const inside = 0.15 + pick(700) / 1000; // stop inside the slice, never on a line
+    const inside = 0.15 + pick(700) / 1000; // not on a line
     const now = ((turn % 1) + 1) % 1;
     const target = 1 - (won + inside) / n;
     setWinner(null);

@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { putFiles } from '../lib/handoff';
 import { tools } from '../tools';
 
-/** After saving, offers the next job with the same file so nobody has to find it again. */
 export default function Next({ file, here }: { file: File; here: string }) {
   const [stuck, setStuck] = useState(false);
   const kind = file.type === 'application/pdf' ? 'pdf' : 'image';

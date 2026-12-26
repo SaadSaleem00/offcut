@@ -19,7 +19,7 @@ const t = Date.now(); await clickText(page, 'Merge and save');
 const out = await PDFDocument.load(await downloaded('merged.pdf')); console.log(`TIME  merge: ${Date.now() - t} ms`);
 ok(JSON.stringify(out.getPages().map((p) => Math.round(p.getWidth()))) === '[300,595,595,842]', 'merged in the chosen order');
 const li = await page.$$('.pile li');
-await li[0].drag(li[2]).catch(() => {}); // native drag support differs by Chrome build
+await li[0].drag(li[2]).catch(() => {});
 const bad = join(dir, 'bad.pdf'); writeFileSync(bad, 'nope');
 await (await page.$('input[type=file]')).uploadFile(bad);
 await textHas(page, 'could not be read as a PDF');

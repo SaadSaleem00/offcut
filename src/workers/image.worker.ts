@@ -7,11 +7,8 @@ import pngWasm from '@jsquash/oxipng/codec/pkg/squoosh_oxipng_bg.wasm?url';
 export type Format = 'jpeg' | 'webp' | 'png';
 export type ImageJob = {
   file: File; format: Format | 'same'; quality: number;
-  /** New size in pixels. One side alone keeps the shape; both together fill the frame and trim the overhang. */
   width?: number; height?: number;
-  /** Keep lowering quality, then size, until the JPG is no bigger than this. */
   maxBytes?: number;
-  /** Only open the file and hand back ordinary pictures. */
   open?: boolean;
 };
 export type ImageReply = { blob?: Blob; pages?: Blob[]; format?: Format; width?: number; height?: number; error?: string };
@@ -21,7 +18,7 @@ let png: Promise<unknown> | undefined;
 const readyPng = () => (png ??= initPng(pngWasm));
 
 async function isAnimated(file: File) {
-  if (file.type === 'image/gif') { // more than one frame marker means it moves
+  if (file.type === 'image/gif') {
     const bytes = new Uint8Array(await file.arrayBuffer());
     let frames = 0;
     for (let i = 0; i < bytes.length - 7 && frames < 2; i++) if (bytes[i] === 0x21 && bytes[i + 1] === 0xf9 && bytes[i + 2] === 4 && bytes[i + 7] === 0) frames++;
@@ -60,7 +57,6 @@ async function reshape(bitmap: ImageBitmap, job: ImageJob, target: Format): Prom
   if (!job.maxBytes) return done(await encode(draw(bitmap, width, height, target === 'jpeg'), target, job.quality), width, height);
 
   const fixed = Boolean(job.width || job.height);
-  // A tiny file cannot hold a huge picture, so start near a sensible size instead of trying millions of pixels.
   let scale = fixed ? 1 : Math.min(1, Math.sqrt((job.maxBytes * 12) / (width * height)));
   for (let attempt = 0; attempt < 8; attempt++) {
     const w = Math.max(1, Math.round(width * scale)), h = Math.max(1, Math.round(height * scale));
@@ -95,21 +91,20 @@ async function compress(job: ImageJob): Promise<ImageReply> {
   const { width, height } = bitmap;
   const ctx = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true });
   if (!ctx) return { error: 'This image is too large for this browser.' };
-  if (target === 'jpeg') { // JPG has no transparency
+  if (target === 'jpeg') {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, width, height);
   }
   ctx.drawImage(bitmap, 0, 0);
   bitmap.close();
   if (target === 'jpeg' && width * height > HUGE) {
-    // The fine-tuned encoder needs 8 seconds here. The browser's own takes under one, for a slightly bigger file.
+    // mozjpeg takes 8s here
     const blob = await ctx.canvas.convertToBlob({ type: 'image/jpeg', quality: (quality <= 75 ? Math.min(69, quality) : quality - 5) / 100 });
     return { format: target, blob };
   }
   const pixels = ctx.getImageData(0, 0, width, height);
 
   let bytes: ArrayBuffer;
-  // Progressive JPG takes twice as long to make and came out no smaller in our tests.
   if (target === 'jpeg') bytes = await encodeJpeg(pixels, { quality, progressive: false });
   else if (target === 'webp') bytes = await encodeWebp(pixels, { quality });
   else {

@@ -1,4 +1,4 @@
-/** A fair whole number from 0 to max - 1. Rejects the uneven tail, so no result is favoured. */
+// skip the uneven tail
 export function pick(max: number): number {
   const limit = Math.floor(2 ** 32 / max) * max;
   const box = new Uint32Array(1);

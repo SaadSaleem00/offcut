@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 
-export type Signature = { url: string; png: ArrayBuffer; ratio: number; /** Pixels of ink from side to side. */ width: number };
+export type Signature = { url: string; png: ArrayBuffer; ratio: number; width: number };
 const INKS = { Blue: '#1a3fc4', Black: '#111111' };
 
-const SMALLEST = 80; // a dot keeps some space around it, so it stays a dot and is easy to grab
-/** Cuts away the empty space around the ink so the signature can be placed tightly. */
+const SMALLEST = 80; // px
 async function trim(source: HTMLCanvasElement): Promise<Signature | null> {
   const { width, height } = source;
   const data = source.getContext('2d')!.getImageData(0, 0, width, height).data;

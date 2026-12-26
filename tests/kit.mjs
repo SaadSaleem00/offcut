@@ -50,7 +50,6 @@ export async function pdf(name, pages) {
   writeFileSync(path, await doc.save());
   return path;
 }
-/** A detailed, photo-like picture made in the browser. */
 export async function picture(page, name, w, h, type) {
   const b64 = await page.evaluate(async (w, h, type) => {
     const c = new OffscreenCanvas(w, h), x = c.getContext('2d');

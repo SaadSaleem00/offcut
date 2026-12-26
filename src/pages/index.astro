@@ -46,7 +46,6 @@ const groups = Object.keys(stock) as Group[];
   const hello = status.textContent!;
   const still = matchMedia('(prefers-reduced-motion: reduce)');
 
-  /** Shows the given tools in order. Strips slide from where they were to where they belong. */
   function show(slugs: string[] | null) {
     const old = new Map(strips.map((s) => [s, s.hidden ? null : s.getBoundingClientRect()]));
     for (const s of strips) s.hidden = slugs !== null && !slugs.includes(s.dataset.slug!);

@@ -3,7 +3,6 @@ import type { Tool } from '../tools';
 const FILLER = new Set(['a', 'an', 'the', 'to', 'my', 'i', 'in', 'into', 'of', 'for', 'on', 'want', 'need', 'how', 'do', 'can', 'please', 'me', 'and', 'or', 'from', 'with', 'online', 'free', 'file']);
 const words = (s: string) => s.toLowerCase().replace(/(\d)\s+(kb)\b/g, '$1$2').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
-/** 0 means no match. Higher is better. The exact phrase wins, so "pdf to jpg" beats "jpg to pdf". */
 export function score(tool: Pick<Tool, 'name' | 'hint' | 'asks'>, query: string): number {
   const asked = words(query);
   const wanted = asked.filter((w) => !FILLER.has(w));

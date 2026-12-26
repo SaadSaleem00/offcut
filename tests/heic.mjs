@@ -1,4 +1,3 @@
-// Builds a HEIC shaped like an iPhone's: two HEVC tiles, a grid that joins them, and a quarter turn.
 import { execFileSync } from 'node:child_process'; import { readFileSync, writeFileSync, rmSync } from 'node:fs'; import { join } from 'node:path';
 const u8 = (...n) => Buffer.from(n), u16 = (n) => { const b = Buffer.alloc(2); b.writeUInt16BE(n); return b; }, u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32BE(n); return b; };
 const box = (t, ...p) => { const b = Buffer.concat(p); return Buffer.concat([u32(b.length + 8), Buffer.from(t), b]); }, full = (t, v, f, ...p) => box(t, u32((v << 24) | f), ...p);

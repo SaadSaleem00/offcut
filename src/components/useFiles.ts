@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { takeFiles } from '../lib/handoff';
 
-/** Files can arrive four ways: carried over from another page, dropped, pasted, or picked. */
 export function useFiles(receive: (files: File[]) => void) {
   const latest = useRef(receive);
   latest.current = receive;

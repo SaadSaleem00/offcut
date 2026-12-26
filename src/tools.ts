@@ -3,10 +3,8 @@ export type Tool = {
   slug: string;
   name: string;
   group: Group;
-  /** What the tool opens. Tools without a kind need no file. */
   kind?: 'image' | 'pdf';
   hint: string;
-  /** Other ways people ask for this. Used by the search box on the home page. */
   asks: string;
   title: string;
   description: string;
@@ -37,7 +35,6 @@ export const tools: Tool[] = [
 
 export const bySlug = (slug: string) => tools.find((t) => t.slug === slug)!;
 
-/** What file pickers offer. HEIC and TIFF need their endings too, because Windows does not know their type. */
 export const IMAGES = 'image/jpeg,image/png,image/webp,image/avif,image/bmp,image/gif,image/tiff,image/heic,image/heif,.heic,.heif,.tif,.tiff';
 export const kindOf = (file: File): Tool['kind'] | null =>
   file.type === 'application/pdf' || /\.pdf$/i.test(file.name) ? 'pdf'

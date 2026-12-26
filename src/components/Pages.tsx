@@ -36,7 +36,6 @@ export function Thumb({ pdf, index, turn = 0 }: { pdf: PDFDocumentProxy; index: 
   return <span className="thumb"><canvas ref={canvas} width="254" height="360" style={{ rotate: `${turn}deg` }} aria-hidden="true" /></span>;
 }
 
-/** Reads "1-3, 5" as page numbers. Returns null when it makes no sense for this file. */
 export function readRange(text: string, count: number): number[] | null {
   const out = new Set<number>();
   for (const part of text.split(/[,\s]+(?![-–])/).filter(Boolean)) {

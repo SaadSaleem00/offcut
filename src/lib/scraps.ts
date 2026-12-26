@@ -1,6 +1,5 @@
 const PAPER = ['#fff', '#ffd23f', '#ff9a78', '#93cdf7', '#f7a8c9'];
 
-/** A small burst of paper offcuts when a job is finished. Skipped for people who prefer less motion. */
 export function scraps() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const layer = document.createElement('div');

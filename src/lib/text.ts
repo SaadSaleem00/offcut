@@ -1,6 +1,6 @@
 export function count(text: string) {
   const words = [...new Intl.Segmenter(undefined, { granularity: 'word' }).segment(text)];
-  // "don't" and "well-known" are one word to a reader, so join pieces that touch.
+  // keep don't as one word
   const joined = text.trim() ? text.trim().split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length : 0;
   const unspaced = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u.test(text);
   const total = unspaced ? words.filter((w) => w.isWordLike).length : joined;

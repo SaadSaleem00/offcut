@@ -8,7 +8,7 @@ import { save, stem, whenIdle } from '../lib/files';
 import { warmZip, zipFiles } from '../lib/zip';
 import { kindOf } from '../tools';
 
-const LARGEST = 5000; // pixels on the long side, which phones can still handle
+const LARGEST = 5000; // px, phone limit
 
 export default function PdfToImage() {
   const [doc, setDoc] = useState<{ file: File; pdf: PDFDocumentProxy } | null>(null);
@@ -41,7 +41,7 @@ export default function PdfToImage() {
     canvas.height = Math.round(viewport.height);
     await page.render({ canvas, viewport, background: '#fff' }).promise;
     const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, `image/${type}`, 0.9));
-    canvas.width = canvas.height = 0; // hand the memory back straight away
+    canvas.width = canvas.height = 0; // free memory
     if (!blob) throw new Error('too large');
     return { name: `${stem(doc!.file.name)}-${index + 1}.${type === 'jpeg' ? 'jpg' : 'png'}`, blob };
   }

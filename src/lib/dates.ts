@@ -5,7 +5,6 @@ export const read = (s: string): Day | null => { const m = /^(\d{4})-(\d\d)-(\d\
 export const today = (): Day => { const n = new Date(); return { y: n.getFullYear(), m: n.getMonth() + 1, d: n.getDate() }; };
 export const daysBetween = (a: Day, b: Day) => Math.round((utc(b) - utc(a)) / 864e5);
 
-/** Whole years, months and days from a to b, counted the way people do it on a calendar. */
 export function span(a: Day, b: Day) {
   let months = (b.y - a.y) * 12 + b.m - a.m;
   if (b.d < Math.min(a.d, monthDays(b.y, b.m))) months--;
@@ -14,7 +13,6 @@ export function span(a: Day, b: Day) {
   return { years: Math.floor(months / 12), months: months % 12, days: daysBetween(from, b) };
 }
 
-/** Someone born on 29 February celebrates on 28 February in ordinary years. */
 export function nextBirthday(born: Day, now: Day): Day {
   const on = (y: number) => ({ y, m: born.m, d: Math.min(born.d, monthDays(y, born.m)) });
   return daysBetween(now, on(now.y)) >= 0 ? on(now.y) : on(now.y + 1);

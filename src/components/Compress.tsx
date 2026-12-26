@@ -19,7 +19,7 @@ export default function Compress() {
   const [problem, setProblem] = useState('');
   const pool = useRef<ImagePool>(null);
   const round = useRef(0);
-  const opened = useRef(new Map<number, File>()); // HEIC and TIFF, already turned into something the browser can show
+  const opened = useRef(new Map<number, File>());
   const live = useRef(items);
   live.current = items;
   const now = useRef(settings);
@@ -52,7 +52,7 @@ export default function Compress() {
       if (it.id !== id) return it;
       if (!reply.blob || !reply.format) return { ...it, busy: false, out: undefined, error: reply.error };
       const sameKind = reply.blob.type === it.file.type;
-      const kept = sameKind && reply.blob.size >= it.file.size; // never hand back a bigger file
+      const kept = sameKind && reply.blob.size >= it.file.size;
       return {
         ...it, busy: false, error: undefined, kept,
         out: kept ? it.file : reply.blob,
